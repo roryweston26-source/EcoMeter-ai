@@ -22,10 +22,23 @@ on:
   push:
     branches: [main]        # backstop: also verify what actually landed
   workflow_dispatch:
+  # DAILY, because most of what these guards catch is a DATE passing, not a commit.
+  # check-prices.js fails once a promo or sunset date is past, but until 2026-12-18 it
+  # only ran on a PR or a push. Nothing was pushed from 2026-11-28 to 2026-12-18, so
+  # three expired promos and four retired models sat on the live site for 18 days
+  # with the guard red and nobody running it (the same gap as glm-5.3-flash in
+  # September). A failed scheduled run opens or updates an issue (last step).
+  # GitHub turns schedules off in a public repo after 60 days with no commits; it
+  # emails a warning first, and one click in the Actions tab turns it back on.
+  schedule:
+    - cron: '0 7 * * *'    # 07:00 UTC, every day
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write        # only the scheduled-failure step below uses this
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -106,3 +119,21 @@ jobs:
       # test, because a change nobody can demonstrate the need for is not an improvement.
       - name: Test five-hour upper-envelope estimator
         run: node scripts/test-limit-envelope.js
+
+      # A red scheduled run only shows up in the Actions tab, which nobody reads daily.
+      # So on a scheduled failure, open an issue, or comment on the open one, linking
+      # the run. One open issue at a time: close it once the guards pass again.
+      - name: Report a failed daily run
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Daily guard run failed"
+          body="The scheduled guard run failed on $(date -u +%F). Usually a promo, sunset or offer date has passed: run \`node scripts/check-prices.js && node scripts/check-auditor.js\` locally, fix what they name, and see FRESHNESS.md. Run: $RUN_URL"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label bug --body "$body"
+          fi
