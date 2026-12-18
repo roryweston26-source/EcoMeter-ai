@@ -1,0 +1,225 @@
+{
+  "measured_on": "2026-12-18",
+  "method": "POST /v1/messages/count_tokens (free) per sample per model, minus that model's fixed request framing (min over one-token probes, minus 1). Compared with the bundled cl100k count of the same text. Ratio = Claude tokens / cl100k tokens per sample. \"fit\" scores cl100k × the set's mean ratio as a predictor of the real count.",
+  "caveat": "The corpus is this repo's own technical prose and code plus 24 short chat prompts. It under-represents casual chat and has no non-English text, where tokenizers differ most. Counts are Anthropic's documented estimate, which may include a few system tokens that are not billed.",
+  "corpus": "scripts/calibrate-claude-tokenizer.js (built from repo files and scripts/reasoning-prompts.json)",
+  "models": {
+    "claude-opus-5-5": {
+      "framing_tokens": 8,
+      "probes": [
+        9,
+        9,
+        9,
+        9
+      ],
+      "sets": {
+        "chat prompts": {
+          "n": 24,
+          "ratio_mean": 1.509,
+          "ratio_p5": 1.273,
+          "ratio_p50": 1.524,
+          "ratio_p95": 1.759,
+          "chars_per_token": 3.09,
+          "fit_mae": 0.087,
+          "fit_p95": 0.186,
+          "uncorrected_bias": -0.33
+        },
+        "prose": {
+          "n": 164,
+          "ratio_mean": 1.478,
+          "ratio_p5": 1.392,
+          "ratio_p50": 1.472,
+          "ratio_p95": 1.605,
+          "chars_per_token": 2.649,
+          "fit_mae": 0.033,
+          "fit_p95": 0.084,
+          "uncorrected_bias": -0.322
+        },
+        "code": {
+          "n": 85,
+          "ratio_mean": 1.538,
+          "ratio_p5": 1.333,
+          "ratio_p50": 1.523,
+          "ratio_p95": 1.806,
+          "chars_per_token": 2.431,
+          "fit_mae": 0.066,
+          "fit_p95": 0.164,
+          "uncorrected_bias": -0.345
+        },
+        "fenced md": {
+          "n": 7,
+          "ratio_mean": 1.506,
+          "ratio_p5": 1.397,
+          "ratio_p50": 1.494,
+          "ratio_p95": 1.652,
+          "chars_per_token": 2.666,
+          "fit_mae": 0.045,
+          "fit_p95": 0.088,
+          "uncorrected_bias": -0.334
+        },
+        "URL-dense": {
+          "n": 26,
+          "ratio_mean": 1.624,
+          "ratio_p5": 1.429,
+          "ratio_p50": 1.593,
+          "ratio_p95": 1.877,
+          "chars_per_token": 2.21,
+          "fit_mae": 0.071,
+          "fit_p95": 0.145,
+          "uncorrected_bias": -0.379
+        }
+      },
+      "ratio_overall": 1.51,
+      "chars_per_token_overall": 2.553,
+      "errors": 9,
+      "ratio_weighted": 1.51
+    },
+    "claude-sonnet-5-5": {
+      "framing_tokens": 8,
+      "probes": [
+        9,
+        9,
+        9,
+        9
+      ],
+      "sets": {
+        "chat prompts": {
+          "n": 24,
+          "ratio_mean": 1.509,
+          "ratio_p5": 1.273,
+          "ratio_p50": 1.524,
+          "ratio_p95": 1.759,
+          "chars_per_token": 3.09,
+          "fit_mae": 0.087,
+          "fit_p95": 0.186,
+          "uncorrected_bias": -0.33
+        },
+        "prose": {
+          "n": 157,
+          "ratio_mean": 1.478,
+          "ratio_p5": 1.39,
+          "ratio_p50": 1.472,
+          "ratio_p95": 1.605,
+          "chars_per_token": 2.659,
+          "fit_mae": 0.033,
+          "fit_p95": 0.084,
+          "uncorrected_bias": -0.322
+        },
+        "code": {
+          "n": 82,
+          "ratio_mean": 1.537,
+          "ratio_p5": 1.333,
+          "ratio_p50": 1.518,
+          "ratio_p95": 1.806,
+          "chars_per_token": 2.452,
+          "fit_mae": 0.07,
+          "fit_p95": 0.168,
+          "uncorrected_bias": -0.344
+        },
+        "fenced md": {
+          "n": 7,
+          "ratio_mean": 1.506,
+          "ratio_p5": 1.397,
+          "ratio_p50": 1.494,
+          "ratio_p95": 1.652,
+          "chars_per_token": 2.666,
+          "fit_mae": 0.045,
+          "fit_p95": 0.088,
+          "uncorrected_bias": -0.334
+        },
+        "URL-dense": {
+          "n": 27,
+          "ratio_mean": 1.627,
+          "ratio_p5": 1.429,
+          "ratio_p50": 1.593,
+          "ratio_p95": 1.877,
+          "chars_per_token": 2.21,
+          "fit_mae": 0.071,
+          "fit_p95": 0.148,
+          "uncorrected_bias": -0.38
+        }
+      },
+      "ratio_overall": 1.511,
+      "chars_per_token_overall": 2.565,
+      "errors": 18,
+      "ratio_weighted": 1.511
+    },
+    "claude-sonnet-4-6": {
+      "framing_tokens": 7,
+      "probes": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "sets": {
+        "chat prompts": {
+          "n": 23,
+          "ratio_mean": 1.095,
+          "ratio_p5": 1,
+          "ratio_p50": 1.083,
+          "ratio_p95": 1.231,
+          "chars_per_token": 4.236,
+          "fit_mae": 0.053,
+          "fit_p95": 0.11,
+          "uncorrected_bias": -0.083
+        },
+        "prose": {
+          "n": 153,
+          "ratio_mean": 1.117,
+          "ratio_p5": 1.064,
+          "ratio_p50": 1.112,
+          "ratio_p95": 1.171,
+          "chars_per_token": 3.501,
+          "fit_mae": 0.023,
+          "fit_p95": 0.056,
+          "uncorrected_bias": -0.103
+        },
+        "code": {
+          "n": 83,
+          "ratio_mean": 1.202,
+          "ratio_p5": 1.106,
+          "ratio_p50": 1.195,
+          "ratio_p95": 1.317,
+          "chars_per_token": 3.075,
+          "fit_mae": 0.045,
+          "fit_p95": 0.094,
+          "uncorrected_bias": -0.166
+        },
+        "fenced md": {
+          "n": 7,
+          "ratio_mean": 1.139,
+          "ratio_p5": 1.089,
+          "ratio_p50": 1.149,
+          "ratio_p95": 1.199,
+          "chars_per_token": 3.517,
+          "fit_mae": 0.032,
+          "fit_p95": 0.05,
+          "uncorrected_bias": -0.121
+        },
+        "URL-dense": {
+          "n": 27,
+          "ratio_mean": 1.295,
+          "ratio_p5": 1.186,
+          "ratio_p50": 1.306,
+          "ratio_p95": 1.426,
+          "chars_per_token": 2.811,
+          "fit_mae": 0.05,
+          "fit_p95": 0.106,
+          "uncorrected_bias": -0.225
+        }
+      },
+      "ratio_overall": 1.156,
+      "chars_per_token_overall": 3.309,
+      "errors": 22,
+      "ratio_weighted": 1.156
+    }
+  },
+  "same_tokenizer_check": {
+    "models": [
+      "claude-opus-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "worst_set_divergence": 0.002
+  }
+}
