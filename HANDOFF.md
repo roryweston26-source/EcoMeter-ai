@@ -2,7 +2,15 @@
 
 Short status for the next session. Deep context lives in `PROJECT-CONTEXT.md` and `FRESHNESS.md`.
 
-## Now (2026-11-26, late)
+## Now (2026-12-18)
+- **Expired prices fixed on branch `prices-2026-12-18`** (PR open, supersedes the draft #94). `check-prices.js` had been failing on `main` since 2026-12-01 and nothing noticed, because it only runs on a PR or a push. Gemini 4 Carbon/Argon are $4/$20, GPT-5.6 Sol is $5/$30, o3 / Gemini 2.5 Pro / Gemini 2.5 Flash / Gemini 4 Argon are out of the picker and the Price Tracker, and Sonnet 4.5 is removed. Details in FRESHNESS (top banner, dated calendar).
+- **v6.20 was merged (#98) but is still not uploaded.** This branch changes the bundled `prices.json` and the picker, so the existing `ecometer-ai-v6.20.zip` is stale: rebuild it after this merges, before uploading. The version can stay 6.20 because the store never had it.
+- **Due 2026-12-31:** the three Gemini Flash promos revert, Kimi K2.7 Code retires, and Google's student offer closes. `check-prices.js` will go red on 2027-01-01, but only someone pushing will see it. A scheduled daily run of the guards would close that gap; it has not been added.
+- **Needs a model sweep:** OpenAI now lists gpt-6.3-astra, gpt-6.2-sol and gpt-6.2-astra, and o3's retirement note names gpt-6.2-sol as the successor. Check whether GPT-5.6 Sol still powers ChatGPT's reasoning modes, since every ChatGPT break-even anchors on it. Anthropic deprecated claude-opus-4-5 (retires 2027-01-22).
+- **Audit findings from 2026-12-18** (not acted on yet): the Auditor dead-ends Grok / Perplexity / Mistral / Poe users; the weekly `publish.yml` "price refresh" is a hardcoded table; stale copy on `pricing.html` ("We refresh weekly", "June 2026", "As of August 2026 not one plan…"); the homepage ticker is an unguarded price copy; x.com Grok injection probably never fires (no x.com host or `tabs` permission). Ask the session for the full list if needed.
+- Still open: Rory's call on Poe/Copilot (below).
+
+## 2026-11-26 (late) — status at the time
 - **#96 and #97 are merged to `main`.** The branch notes below are history.
 - **v6.20 is built** (`ecometer-ai-v6.20.zip` in the repo root, gitignored) and **not uploaded**. It supersedes 6.19, which was never uploaded. The version bump is on branch `ecometer-v6.20` (PR open). Details are in FRESHNESS H4.
 - Before uploading: load the zip unpacked and try one message each on Claude, Gemini and ChatGPT (GPT-6) with real keys. Consider waiting until 2026-12-01 (the Gemini 2.5 sunset).

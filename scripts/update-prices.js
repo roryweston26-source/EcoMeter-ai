@@ -106,7 +106,6 @@ async function fetchAnthropic() {
     // re-check here — the date passing is no longer an event.
     'claude-sonnet-5':           { input: perM(2.00),  output: perM(10.00) },
     'claude-sonnet-4-6':         { input: perM(3.00),  output: perM(15.00) },
-    'claude-sonnet-4-5':         { input: perM(3.00),  output: perM(15.00) },
     'claude-sonnet':             { input: perM(3.00),  output: perM(15.00) },
     'claude-opus-5-5':           { input: perM(4.00),  output: perM(20.00) },
     'claude-opus-5':             { input: perM(5.00),  output: perM(25.00) },
@@ -153,7 +152,7 @@ async function fetchOpenAI() {
     'gpt-6.1-terra':{ input: perM(1.00),   output: perM(5.00)   },
     'gpt-6-sol':    { input: perM(2.00),   output: perM(10.00)  },
     'gpt-6-luna':   { input: perM(0.10),   output: perM(0.50)   },
-    'gpt-5.6-sol':  { input: perM(4.00),   output: perM(20.00)  },
+    'gpt-5.6-sol':  { input: perM(5.00),   output: perM(30.00)  },   // promo ended 2026-11-30
     'gpt-5.6-terra':{ input: perM(2.00),   output: perM(12.00)  },
     'gpt-5.6-luna': { input: perM(0.20),   output: perM(1.20)   },
     'gpt-5.5':     { input: perM(5.00),   output: perM(30.00)  },

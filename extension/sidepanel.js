@@ -138,20 +138,16 @@ const MODEL_CATALOG = [
     { key:'gpt-4o', name:'GPT-4o' },
     { key:'gpt-4.1', name:'GPT-4.1' },
     { key:'gpt-4.1-mini', name:'GPT-4.1 mini' },
-    { key:'o3', name:'o3' },
   ]},
   { label:'Gemini', models:[
     { key:'gemini-4-carbon', name:'Gemini 4 Carbon' },
     { key:'gemini-4-neon', name:'Gemini 4 Neon' },
     { key:'gemini-4-hydrogen', name:'Gemini 4 Hydrogen' },
-    { key:'gemini-4-argon', name:'Gemini 4 Argon' },
     { key:'gemini-3.8-flash', name:'Gemini 3.8 Flash' },
     { key:'gemini-3.6-flash', name:'Gemini 3.6 Flash' },
     { key:'gemini-3.5-flash-lite', name:'Gemini 3.5 Flash-Lite' },
     { key:'gemini-3.1-pro-preview', name:'Gemini 3.1 Pro' },
     { key:'gemini-3.1-flash-lite', name:'Gemini 3.1 Flash-Lite' },
-    { key:'gemini-2.5-pro', name:'Gemini 2.5 Pro' },
-    { key:'gemini-2.5-flash', name:'Gemini 2.5 Flash' },
     { key:'gemini-2.5-flash-lite', name:'Gemini 2.5 Flash-Lite' },
   ]},
   { label:'Grok', models:[
@@ -1065,7 +1061,7 @@ async function countTokensAnthropicAPI(text, modelKey) {
 // Gemini model id yields the same count; we fall back to a stable default.
 async function countTokensGoogleAPI(text, model) {
   if (!googleApiKey) return null;
-  const m = (model && /^gemini-/i.test(model)) ? model : 'gemini-2.5-flash';
+  const m = (model && /^gemini-/i.test(model)) ? model : 'gemini-3.5-flash-lite';
   try {
     const res = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) +
