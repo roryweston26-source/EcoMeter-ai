@@ -65,7 +65,6 @@
     "claude-sonnet-5-5":         { "class": "medium", "host": "aws" },
     "claude-sonnet-5":           { "class": "medium", "host": "aws" },
     "claude-sonnet-4-6":         { "class": "medium", "host": "aws" },
-    "claude-sonnet-4-5":         { "class": "medium", "host": "aws" },
     "claude-sonnet":             { "class": "medium", "host": "aws" },
     "claude-haiku-5-5":         { "class": "small", "host": "aws" },
     "claude-haiku-4-5-20251001": { "class": "small", "host": "aws" },
