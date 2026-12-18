@@ -4347,6 +4347,8 @@ understates those models by roughly a third.
 
 **Open:** validating the two guessed bands needs the relevant tokenizers bundled.
 
+**Claude calibration script added 2026-12-18: `scripts/calibrate-claude-tokenizer.js` — NOT RUN YET (needs Rory's Anthropic key).** The no-key Claude path counts with cl100k and shows `±10% · approx`, a band nobody measured, while Anthropic says Claude 4.7+ produces about 30% more tokens than earlier models and outside tests report 1.4–1.7x OpenAI's tokenizer. Nothing applies a correction, so Claude counts without a key, and every Claude break-even (sized with cl100k chars/token), are probably low. The script counts ~315 repo-built samples plus the 24 chat prompts on Opus 5.5, Sonnet 5.5 and Sonnet 4.6 through `count_tokens`, which Anthropic documents as **free**, and writes per-set Claude/cl100k ratios, chars/token and fit error to `scripts/claude-tokenizer-measurement.json`. Run `--dry-run` first (no key, no network). Tested against a mock server only. **Nothing reads the result yet**: turning it into a correction in `sidepanel.js`, a measured band in `METHOD_ACCURACY`, and Claude chars/token in `derive-archetypes.js` is the next, separate change. Re-run when Anthropic ships a new tokenizer generation.
+
 ## G4. Bundled tokenizers
 
 `tokenizer_cl100k.js` / `tokenizer_o200k.js` (tiktoken, lazy-loaded),
