@@ -94,6 +94,12 @@ jobs:
       - name: Test Auditor recommendations
         run: node scripts/test-auditor.js
 
+      # Claude text is counted as cl100k times a ratio MEASURED with Anthropic's token counter
+      # (scripts/calibrate-claude-tokenizer.js). The ratio has four copies and the "which
+      # Claude generation" rule three; this fails if any drifts from the measurement.
+      - name: Test Claude tokenizer correction
+        run: node scripts/test-claude-tokenizer.js
+
       # The Index page is retired (2026-11-12), but the Auditor's privacy answer still
       # reads the data-practices axis of transparency-index.json and links each graded
       # point to its source. This checks every cell it can show is graded and sourced.

@@ -104,6 +104,13 @@
       }
     },
     "default_archetype": "standard",
+    "tokenizer": {
+      "comment": "The archetypes are sized in cl100k tokens. Claude's tokenizer turns the same text into more tokens, so pricing.html and audit.html multiply a Claude model's archetype tokens (in and out) by these factors. MEASURED, not assumed: scripts/calibrate-claude-tokenizer.js counted ~300 samples with Anthropic's free count_tokens on 2026-12-18 (Opus 5.5 and Sonnet 5.5 agree to 0.2%; Sonnet 4.6 for the older tokenizer). Corpus is technical English plus 24 chat prompts. Re-run when Anthropic ships a new tokenizer. test-claude-tokenizer.js fails if these drift from scripts/claude-tokenizer-measurement.json or from the copies in sidepanel.js, pricing.html and audit.html.",
+      "measured_on": "2026-12-18",
+      "source": "scripts/claude-tokenizer-measurement.json",
+      "claude_current": 1.51,
+      "claude_older": 1.16
+    },
     "throughput": {
       "messages_per_active_minute": 1,
       "basis": "One message exchange per minute of active use — time to read the reply and write the next prompt. A round number, chosen to be legible rather than precise; it is an assumption, not a measurement.",

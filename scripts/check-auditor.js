@@ -235,7 +235,7 @@ for (const m of fbBlock.matchAll(/\{\s*p:"(\w+)",\s*m:"([^"]+)",\s*provenance:"(
        disagree about what a message costs whenever the fetch fails. */
 const arcBlock = html.slice(html.indexOf('const ARCHETYPE='), html.indexOf('const PURPOSE_TOK='));
 const arcSeen = new Set();
-for (const m of arcBlock.matchAll(/(\w+):\s*\{in:(\d+),\s*out:(\d+)\}/g)) {
+for (const m of arcBlock.matchAll(/(\w+):\s*\{in:(\d+),\s*out:(\d+)(?:,\s*basis:'cl100k')?\}/g)) {
   const [, name, i, o] = m;
   arcSeen.add(name);
   const ref = (L._meta.archetypes || {})[name];
