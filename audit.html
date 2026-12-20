@@ -466,7 +466,7 @@ const limitsReady = fetch('/plan-limits.json',{cache:'no-store'}).then(r=>r.ok?r
   LIMITS=d;
   const arc=d._meta && d._meta.archetypes;
   if(arc) for(const k in ARCHETYPE) if(arc[k] && typeof arc[k].input==='number')
-    ARCHETYPE[k]={in:arc[k].input, out:arc[k].output};
+    ARCHETYPE[k]={in:arc[k].input, out:arc[k].output, basis:'cl100k'};
 }).catch(()=>{});
 
 /* keep prices + API rates fresh from the maintained file (no user data sent) */
@@ -655,7 +655,9 @@ const MSG_MID={lt5:3,'5to20':12,'20to50':35,'50to150':100,'150plus':200};
    regenerates them. Still the single largest lever on every dollar figure below.
    Connecting an EcoMeter export replaces them with measured billed-input tokens;
    the fix for the quiz path is to anchor them to real exports. */
-const ARCHETYPE={ light:{in:650,out:238}, standard:{in:3689,out:476}, heavy:{in:15180,out:1111} };
+// basis:'cl100k' marks archetype sizes, which claudeTokenFactor() corrects; sizes from an
+// EcoMeter export are already in the provider's tokens and carry no basis.
+const ARCHETYPE={ light:{in:650,out:238,basis:'cl100k'}, standard:{in:3689,out:476,basis:'cl100k'}, heavy:{in:15180,out:1111,basis:'cl100k'} };
 const PURPOSE_TOK={quick:'light',writing:'standard',research:'standard',coding:'heavy',agentic:'heavy'};
 
 function toolsCount(a){ return (a.tools||[]).filter(t=>t!=='other').length || 1; }
@@ -736,8 +738,11 @@ function apiCostPerMonth(pf, only){
   // a reasoning model, so the downgrade path recommended dropping a plan for a bill
   // we had understated. Measured output tokens are the VISIBLE reply (EcoMeter reads
   // the DOM; the archetypes describe a reply), so thinking is additional in both.
+  // Archetype-sized tokens are cl100k; Claude needs its measured factor. Export tokens
+  // (perModel, or a measured per-message size) are already Claude's own.
+  const tfOf = k => (!pf.perModel && pf.arc && pf.arc.basis==='cl100k') ? claudeTokenFactor(k) : 1;
   return list.reduce((s,m)=>
-    s + (m.in*API[m.key].in + m.out*reasoningMult(m.key)*API[m.key].out)*days, 0);
+    s + (m.in*API[m.key].in + m.out*reasoningMult(m.key)*API[m.key].out)*tfOf(m.key)*days, 0);
 }
 // Everything a tier must clear that pay-as-you-go API access CANNOT substitute
 // for: volume, seats, and image generation. The downgrade path below offloads
@@ -1038,6 +1043,21 @@ function recommend(pf,sig){
 // against Sonar answers a question nobody asked. API here is a flat map, so only the
 // prefix needs removing; pricing.html's rates are grouped, so it resolves the group.
 const bareModel = k => String(k).includes(':') ? String(k).split(':')[1] : String(k);
+// The archetypes are counted in cl100k tokens. Claude's tokenizer turns the same text into
+// MORE tokens, so a Claude message costs more than the archetype implies. Measured
+// 2026-12-18 with Anthropic's free count_tokens (scripts/calibrate-claude-tokenizer.js):
+// Claude 4.7 and later 1.51x cl100k, Claude 4.6 and earlier 1.16x. Before this, every
+// Claude break-even was priced on about a third too few tokens, which made Claude plans
+// look like they paid off later than they do. Factors live in plan-limits.json
+// _meta.tokenizer; the numbers here are the fallback. test-claude-tokenizer.js checks both.
+function claudeTokenFactor(modelKey) {
+  var k = String(modelKey || "").toLowerCase().split(":").pop();
+  if (k.indexOf("claude") !== 0) return 1;
+  var t = ((LIMITS && LIMITS._meta || {}).tokenizer) || {};
+  var m = k.match(/^claude-(?:opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/);
+  var older = /^claude-(?:[0-3]|instant)/.test(k) || !!(m && (+m[1] < 4 || (+m[1] === 4 && +(m[2] || 0) < 7)));
+  return older ? (t.claude_older || 1.16) : (t.claude_current || 1.51);
+}
 function costPerMessage(prov, modelKey, arc, multOverride){
   modelKey=bareModel(modelKey);
   const r=API[modelKey];
@@ -1045,10 +1065,11 @@ function costPerMessage(prov, modelKey, arc, multOverride){
   // Long-context tier, where one exists, applies to EVERY token in the request.
   // No current archetype is near the threshold, but leaving it out would silently
   // halve the cost the day someone adds a document-sized one.
-  const long=(RAW_LONG[modelKey] && arc.in>RAW_LONG[modelKey].over) ? RAW_LONG[modelKey] : null;
+  const tf = arc.basis==='cl100k' ? claudeTokenFactor(modelKey) : 1;
+  const long=(RAW_LONG[modelKey] && arc.in*tf>RAW_LONG[modelKey].over) ? RAW_LONG[modelKey] : null;
   // Thinking tokens bill at the output rate, and arc.out is the visible reply only.
   const out=arc.out*(typeof multOverride==='number' ? multOverride : reasoningMult(modelKey));
-  return long ? arc.in*long.input + out*long.output : arc.in*r.in + out*r.out;
+  return tf*(long ? arc.in*long.input + out*long.output : arc.in*r.in + out*r.out);
 }
 // For a reasoning model that was never measured: the multiplier it would have if it
 // thought as much as the measured model in unmeasured_range.up_to. Null otherwise.

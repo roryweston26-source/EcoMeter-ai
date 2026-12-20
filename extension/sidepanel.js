@@ -612,6 +612,29 @@ async function exactLocalCount(text, modelKey) {
   return null;
 }
 
+// Claude tokenizer correction, MEASURED 2026-12-18 by scripts/calibrate-claude-tokenizer.js
+// with Anthropic's free count_tokens endpoint (result: scripts/claude-tokenizer-measurement.json).
+// We cannot run Claude's tokenizer locally, so Claude text is counted with cl100k and
+// multiplied by the measured ratio. Without this, current Claude was undercounted by about
+// a third under a '±10%' label nobody had measured.
+//   Claude 4.7 and later (one tokenizer; Opus 5.5 and Sonnet 5.5 agree to 0.2%): 1.51x cl100k.
+//     Mean error left after the factor: ~9% on short chat prompts, ~3% prose, ~7% code (p95 ~19%).
+//   Claude 4.6 and earlier (measured on Sonnet 4.6): 1.16x. Error bound ~11% on chat prompts.
+// scripts/test-claude-tokenizer.js fails if these drift from the measurement file, or from
+// the copies in pricing.html, audit.html and plan-limits.json.
+const CLAUDE_TOKEN_FACTOR = { current: 1.51, older: 1.16 };
+const CLAUDE_TOKEN_ERR    = { current: 0.09, older: 0.11 };
+// 'current' or 'older' for a Claude model key, null for anything else. An unknown future
+// Claude counts as current: the newest tokenizer is the better guess for a new model.
+function claudeTokenizerGen(modelKey) {
+  const k = String(modelKey || '').toLowerCase().split(':').pop();
+  if (!k.startsWith('claude')) return null;
+  if (/^claude-(?:[0-3]|instant)/.test(k)) return 'older';
+  const m = k.match(/^claude-(?:opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/);
+  if (m && (+m[1] < 4 || (+m[1] === 4 && +(m[2] || 0) < 7))) return 'older';
+  return 'current';
+}
+
 // Which tiktoken encoding to use for a given model key.
 function getEncodingForModel(modelKey) {
   if (!modelKey) return 'char-ratio';
@@ -623,7 +646,7 @@ function getEncodingForModel(modelKey) {
       k === 'o1' || k === 'o1-mini' ||
       k === 'o3' || k === 'o3-mini' || k.startsWith('o4-')) return 'o200k_base';
   // cl100k_base (100k) — GPT-4/Turbo/3.x exact; and the closest public proxy for the
-  // other tiktoken-family BPEs we can't run locally yet: Claude's own BPE, Mistral
+  // other tiktoken-family BPEs we can't run locally yet: Claude's own BPE (then corrected by the measured CLAUDE_TOKEN_FACTOR), Mistral
   // (Tekken ~130k), Grok, DeepSeek (~128k), and the Llama-based Perplexity Sonar.
   // Not exact (labelled tiktoken-approx), but far closer than a char ratio.
   if (k.includes('gpt-4') || k.includes('gpt-3') ||
@@ -641,6 +664,7 @@ function methodLabel(enc, modelKey) {
   if (enc === 'char-ratio') return 'estimated';
   if (enc === 'sentencepiece') return 'sp-estimated';
   const k = (modelKey || '').toLowerCase();
+  if (enc === 'cl100k_base' && claudeTokenizerGen(k)) return 'claude-calibrated';
   return isOpenAIModel(k) ? 'tiktoken-exact' : 'tiktoken-approx';
 }
 
@@ -663,6 +687,10 @@ function isOpenAIModel(modelKey) {
 // ⚠️ The band is MEAN absolute error, not worst case: p95 is ~24%, worst ~42% on
 // code-heavy text. A single message can be well outside ±11%.
 //
+// 'claude-calibrated' IS measured (scripts/calibrate-claude-tokenizer.js, 2026-12-18): cl100k
+// times CLAUDE_TOKEN_FACTOR, ~9% mean error on short chat prompts for current Claude. Older
+// Claude carries its own, wider ~11% (CLAUDE_TOKEN_ERR) on each counted message.
+//
 // ⚠️ 'tiktoken-approx' and 'sp-estimated' are NOT measured — they are guesses,
 // and have been since they were written. Validating them needs the relevant
 // tokenizer bundled (Gemma for SentencePiece, per-family BPEs for the rest);
@@ -675,6 +703,7 @@ const METHOD_ACCURACY = {
   'api-visible':     { err: 0.00, label: 'exact · provider API' },
   'exact-local':     { err: 0.00, label: 'exact · local tokenizer' },
   'tiktoken-exact':  { err: 0.00, label: 'exact tokenizer' },
+  'claude-calibrated': { err: 0.09, label: '±9% · cl100k × measured Claude ratio' },
   'tiktoken-approx': { err: 0.10, label: '±10% · approx (BPE family)' },
   'sp-estimated':    { err: 0.10, label: '±10% · estimated' },
   'estimated':       { err: 0.11, label: '±11% · estimated' },
@@ -852,9 +881,11 @@ async function countTokens(text, role, modelKey) {
       if (raw !== null) {
         // tiktoken counts literal scraped text. Assistant messages have markdown
         // stripped by the DOM, so apply a small correction to recover those tokens.
-        const count = (role === 'assistant') ? Math.ceil(raw * 1.04) : raw;
+        const gen = enc === 'cl100k_base' ? claudeTokenizerGen(modelKey) : null;
+        const base = gen ? raw * CLAUDE_TOKEN_FACTOR[gen] : raw;
+        const count = Math.ceil((role === 'assistant') ? base * 1.04 : base);
         const method = methodLabel(enc, modelKey);
-        return { count, method, err: methodErr(method) };
+        return { count, method, err: gen ? CLAUDE_TOKEN_ERR[gen] : methodErr(method) };
       }
     }
   }
@@ -868,9 +899,9 @@ async function countTokens(text, role, modelKey) {
   }
 
   return {
-    count: (enc !== 'char-ratio' && role === 'assistant')
-      ? Math.ceil(charRatioEstimate(text) * 1.08)
-      : charRatioEstimate(text),
+    count: Math.ceil(((enc !== 'char-ratio' && role === 'assistant')
+      ? charRatioEstimate(text) * 1.08
+      : charRatioEstimate(text)) * (CLAUDE_TOKEN_FACTOR[claudeTokenizerGen(modelKey)] || 1)),
     method: 'estimated',
     err: methodErr('estimated'),
   };
@@ -1132,7 +1163,7 @@ function renderSummary() {
   const tot  = inp + out;
   const key  = userSelectedModel;
   const p    = key ? getPrice(key) : null;
-  const hasEstimates = msgData.some(m => m.method === 'estimated' || m.method === 'sp-estimated' || m.method === 'tiktoken-approx');
+  const hasEstimates = msgData.some(m => m.method === 'estimated' || m.method === 'sp-estimated' || m.method === 'tiktoken-approx' || m.method === 'claude-calibrated');
 
   totalTokens.textContent = hasEstimates ? '~' + fmt(tot) : fmt(tot);
   totalMsgs.textContent   = msgData.length + ' message' + (msgData.length !== 1 ? 's' : '');
@@ -1309,9 +1340,9 @@ function renderMessages() {
     const borderColor = isUser ? (platColor || '#d4a843') : '#5b9cf6';
     const pct         = m.counted ? Math.round(((m.tokens || 0) / maxTok) * 100) : 0;
     const preview     = (m.text || '').replace(/\s+/g, ' ').trim().slice(0, 130);
-    const isEst       = m.method === 'estimated' || m.method === 'sp-estimated' || m.method === 'tiktoken-approx';
+    const isEst       = m.method === 'estimated' || m.method === 'sp-estimated' || m.method === 'tiktoken-approx' || m.method === 'claude-calibrated';
     const isApiVis    = m.method === 'api-visible';
-    const tokSuffix   = isApiVis ? '*' : (m.method === 'tiktoken-approx' || m.method === 'sp-estimated' ? '≈' : '');
+    const tokSuffix   = isApiVis ? '*' : (m.method === 'tiktoken-approx' || m.method === 'claude-calibrated' || m.method === 'sp-estimated' ? '≈' : '');
     const tokPrefix   = isEst ? '~' : '';
     const platLabel   = (currentPlatformName && currentPlatformName !== '—') ? currentPlatformName : 'AI';
 
@@ -1446,11 +1477,14 @@ async function processMessages(rawMsgs, platformName, platformColor, images) {
           snapshot[i].tokens  = result.count;
           snapshot[i].counted = true;
           snapshot[i].method  = result.method;
+          snapshot[i].err     = result.err;
         } catch(e) {
           const base    = charRatioEstimate(m.text);
           const fallEnc = getEncodingForModel(activeModelKey);
           snapshot[i].tokens  = (fallEnc !== 'char-ratio' && m.role === 'assistant')
             ? Math.ceil(base * 1.08) : base;
+          const cf = CLAUDE_TOKEN_FACTOR[claudeTokenizerGen(activeModelKey)];
+          if (cf) snapshot[i].tokens = Math.ceil(snapshot[i].tokens * cf);
           snapshot[i].counted = true;
           snapshot[i].method  = 'estimated';
         }
@@ -1469,9 +1503,10 @@ async function processMessages(rawMsgs, platformName, platformColor, images) {
     if      (methods.has('api-visible') && methods.size === 1)                                              methodSummary = 'Exact (provider API)';
     else if (methods.has('api-visible'))                                                                    methodSummary = 'Your messages exact (provider API) · replies estimated';
     else if (methods.has('tiktoken-exact') && !methods.has('tiktoken-approx') && !methods.has('estimated')) methodSummary = 'Exact (tiktoken)';
-    else if (methods.has('tiktoken-approx') && !methods.has('estimated'))                                   methodSummary = '~tiktoken (~97%)';
-    else if (methods.has('tiktoken-approx'))                                                                methodSummary = '~tiktoken + estimated';
-    else if (methods.has('sp-estimated') && !methods.has('estimated'))                                      methodSummary = '~SentencePiece (~85%)';
+    else if (methods.has('claude-calibrated') && !methods.has('estimated'))                                 methodSummary = '~Claude (cl100k × measured ratio)';
+    else if (methods.has('tiktoken-approx') && !methods.has('estimated'))                                   methodSummary = '~tiktoken (approx, unmeasured)';
+    else if (methods.has('tiktoken-approx') || methods.has('claude-calibrated'))                                                                methodSummary = '~tiktoken + estimated';
+    else if (methods.has('sp-estimated') && !methods.has('estimated'))                                      methodSummary = '~SentencePiece (estimated, unmeasured)';
     else                                                                                                    methodSummary = '~estimated';
     footerStatus.textContent = methodSummary + ' · Updated ' +
       new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

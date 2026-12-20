@@ -202,7 +202,7 @@ async function main() {
     let compared = 0, mismatches = [];
     for (const arch of ['light', 'standard', 'heavy']) {
       P.state.arch = arch;                                   // pricing.html reads this
-      const arc = { in: limits._meta.archetypes[arch].input, out: limits._meta.archetypes[arch].output };
+      const arc = { in: limits._meta.archetypes[arch].input, out: limits._meta.archetypes[arch].output, basis: 'cl100k' };
       for (const prov of Object.keys(A.PLANS)) for (const tier of A.PLANS[prov]) {
         const sub = subs.find(s => s.p === prov && s.m === tier.m);
         const lim = limits.plans.find(x => x.p === prov && x.m === tier.m);
@@ -232,13 +232,16 @@ async function main() {
       const mult = limits._meta.reasoning.models[u.up_to].mid;
       const rate = Object.values(JSON.parse(fs.readFileSync(R + 'extension/prices.json', 'utf8')).api).map(g => g[key]).find(Boolean);
       const arc = limits._meta.archetypes.standard;
+      // Claude prices on its own tokenizer: archetype tokens times the MEASURED ratio in
+      // _meta.tokenizer. Every model in unmeasured_range today is Claude 4.7+ ('current').
+      const tf = key.startsWith('claude') ? limits._meta.tokenizer.claude_current : 1;
       for (const pl of limits.plans.filter(p => p.value_models && Object.values(p.value_models).includes(key))) {
         const sub = subs.find(s => s.p === pl.p && s.m === pl.m);
         if (!sub || !sub.price) continue;
         P.state.arch = 'standard';
         const b = P.breakEven(sub, pl);
-        const at1 = sub.price / (arc.input * rate.input + arc.output * rate.output) / limits._meta.month_days;
-        const atUp = sub.price / (arc.input * rate.input + arc.output * mult * rate.output) / limits._meta.month_days;
+        const at1 = sub.price / ((arc.input * rate.input + arc.output * rate.output) * tf) / limits._meta.month_days;
+        const atUp = sub.price / ((arc.input * rate.input + arc.output * mult * rate.output) * tf) / limits._meta.month_days;
         ok(pl.m + ': headline still prices ' + key + ' at 1x', Math.abs(b.few - Math.min(at1, b.many)) < 1e-9, { few: b.few, at1 });
         ok(pl.m + ': low end is the ' + u.up_to + ' multiplier (x' + mult + ')',
            b.fewLowestModel === key && Math.abs(b.fewLowest - atUp) < 1e-9, { fewLowest: b.fewLowest, atUp });
@@ -246,6 +249,22 @@ async function main() {
       }
     }
     ok('the unmeasured range was exercised on at least one paid plan', rangeChecked > 0 || !Object.keys(ur).length, rangeChecked);
+
+    // The Claude tokenizer factor applies to ARCHETYPE sizes (cl100k) and never to sizes
+    // from an EcoMeter export, which are already in Claude's tokens. Both cost paths must
+    // agree on that, and the factor must be exactly the measured one.
+    {
+      const key = 'claude-opus-5-5', tfc = limits._meta.tokenizer.claude_current, days = 30, msgs = 10;
+      const arcA = { in: 4000, out: 500, basis: 'cl100k' }, arcE = { in: 4000, out: 500 };
+      const perA = A.costPerMessage('anthropic', key, arcA), perE = A.costPerMessage('anthropic', key, arcE);
+      ok('Claude archetype cost is the export cost times the measured factor', perA && perE && Math.abs(perA / perE - tfc) < 1e-9, { perA, perE, tfc });
+      const base = { provider: 'anthropic', models_used: [key], days_per_month: days, messages_per_day: msgs,
+        input_tokens_per_day: 4000 * msgs, output_tokens_per_day: 500 * msgs, perModel: null };
+      const mA = A.apiCostPerMonth(Object.assign({}, base, { arc: arcA })), mE = A.apiCostPerMonth(Object.assign({}, base, { arc: arcE }));
+      ok('monthly cost applies the factor to archetypes only, matching per-message', Math.abs(mA / (days * msgs) - perA) < 1e-9 && Math.abs(mE / (days * msgs) - perE) < 1e-9, { mA, mE });
+      const gpt = A.costPerMessage('openai', 'gpt-5.6-sol', arcA), gptE = A.costPerMessage('openai', 'gpt-5.6-sol', arcE);
+      ok('non-Claude models are untouched by the factor', gpt && Math.abs(gpt - gptE) < 1e-12, { gpt, gptE });
+    }
 
     // The long-context tier is DORMANT at today's archetypes (heavy is 15k input,
     // the thresholds are 200k-272k), so comparing outputs can't see it — both pages

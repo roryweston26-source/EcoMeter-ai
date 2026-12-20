@@ -951,6 +951,22 @@
 
   function monthDays() { return (PLAN_LIMITS._meta && PLAN_LIMITS._meta.month_days) || 30; }
 
+  // The archetypes are counted in cl100k tokens. Claude's tokenizer turns the same text into
+  // MORE tokens, so a Claude message costs more than the archetype implies. Measured
+  // 2026-12-18 with Anthropic's free count_tokens (scripts/calibrate-claude-tokenizer.js):
+  // Claude 4.7 and later 1.51x cl100k, Claude 4.6 and earlier 1.16x. Before this, every
+  // Claude break-even was priced on about a third too few tokens, which made Claude plans
+  // look like they paid off later than they do. Factors live in plan-limits.json
+  // _meta.tokenizer; the numbers here are the fallback. test-claude-tokenizer.js checks both.
+  function claudeTokenFactor(modelKey) {
+    var k = String(modelKey || "").toLowerCase().split(":").pop();
+    if (k.indexOf("claude") !== 0) return 1;
+    var t = ((PLAN_LIMITS._meta || {}).tokenizer) || {};
+    var m = k.match(/^claude-(?:opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/);
+    var older = /^claude-(?:[0-3]|instant)/.test(k) || !!(m && (+m[1] < 4 || (+m[1] === 4 && +(m[2] || 0) < 7)));
+    return older ? (t.claude_older || 1.16) : (t.claude_current || 1.51);
+  }
+
   // What one message exchange costs at that model's published API rate.
   function costPerMessage(prov, modelKey, multOverride) {
     // "provider:model" prices a plan against a model from someone else's rate card.
@@ -961,16 +977,17 @@
     var rec = group && group[bits.length > 1 ? bits[1] : modelKey];
     if (!rec || typeof rec.input !== "number" || typeof rec.output !== "number") return null;
     var a = archetype();
+    var tf = claudeTokenFactor(bits.length > 1 ? bits[1] : modelKey);   // 1 unless Claude
     // Long-context tier, where one exists: the higher rate applies to every token
     // in the request once the input crosses the threshold. None of the current
     // archetypes are anywhere near 200k, so this doesn't bite today — but it will
     // the moment someone adds a document-sized archetype, and silently halving the
     // cost then would be worse than the arithmetic being unused now.
-    var rate = (rec.long && a.input > rec.long.over) ? rec.long : rec;
+    var rate = (rec.long && a.input * tf > rec.long.over) ? rec.long : rec;
     // Thinking tokens bill at the output rate. The archetype's "output" is the visible
     // reply only, so a reasoning model costs more per message than the reply implies.
     var mult = typeof multOverride === "number" ? multOverride : reasoningMult(modelKey);
-    return a.input * rate.input + a.output * mult * rate.output;
+    return (a.input * rate.input + a.output * mult * rate.output) * tf;
   }
 
   // For a model that reasons but was never measured: the multiplier it would have if
@@ -1807,6 +1824,9 @@
              (a.prompt_chars ? ' <span class="why">(' + a.prompt_chars + '-char prompt, ' + a.reply_chars +
                '-char reply, ' + a.history_turns + ' turns of history re-sent, converted at a measured ' +
                CHARS_PER_TOKEN.toFixed(2) + ' chars/token)</span>' : "") + '</dd>' +
+             (claudeTokenFactor(be.fewModel) !== 1 ? '<dt>Claude tokenizer</dt><dd>× ' + claudeTokenFactor(be.fewModel) +
+               ' on both sides. Those counts are in OpenAI’s cl100k tokens; Claude turns the same text into more tokens. ' +
+               '<b>Measured</b> with Anthropic’s own free token counter on about 300 samples, 2026-12-18.</dd>' : "") +
              (mult > 1 ? '<dt>Thinking tokens</dt><dd>× ' + mult + ' on the output side. ' + esc(modelLabel(be.fewModel)) +
                ' reasons before answering and bills that at the output rate. ' +
                (rInfo && rInfo.measured
